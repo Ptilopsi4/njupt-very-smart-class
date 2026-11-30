@@ -205,3 +205,65 @@ def test_login_cookie_rejected_shows_copy_steps(monkeypatch, tmp_path):
     err = json.loads(r.stdout)["error"]
     assert "view-source:https://njupt.smartclass.cn/UserSpace/CourseList.aspx" in err and "Copy value" in err
     assert not (tmp_path / ".session.json").exists()
+
+
+def _login_mocks(monkeypatch, tmp_path):
+    from njupt_very_smart_class import client
+
+    monkeypatch.setattr(auth, "session_file", lambda: tmp_path / ".session.json")
+    seen = {}
+
+    def login_with_password(session, username, password):
+        seen["creds"] = (username, password)
+        session.cookies.set("ASP.NET_SessionId", "abc", domain="njupt.smartclass.cn", path="/")
+
+    monkeypatch.setattr(auth, "login_with_password", login_with_password)
+    monkeypatch.setattr(client, "verify", lambda sc: 1698)
+    return seen
+
+
+def test_login_prompts_for_username_in_a_terminal(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from njupt_very_smart_class import cli_auth
+    from njupt_very_smart_class.cli import app
+
+    seen = _login_mocks(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli_auth, "_interactive", lambda: True)
+    monkeypatch.delenv("NJUPT_USERNAME", raising=False)
+    monkeypatch.delenv("NJUPT_PASSWORD", raising=False)
+    r = CliRunner().invoke(app, ["--json", "login", "--password-stdin"], input="B23000111\nthe-password\n")
+    assert r.exit_code == 0, r.output
+    assert seen["creds"] == ("B23000111", "the-password")  # 账号来自提示输入，密码来自 stdin 的下一行
+    assert json.loads(r.stdout)["valid"] is True and (tmp_path / ".session.json").exists()
+
+
+def test_login_without_username_outside_a_terminal(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from njupt_very_smart_class import cli_auth
+    from njupt_very_smart_class.cli import app
+
+    _login_mocks(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli_auth, "_interactive", lambda: False)
+    monkeypatch.delenv("NJUPT_USERNAME", raising=False)
+    monkeypatch.delenv("NJUPT_PASSWORD", raising=False)
+    monkeypatch.delenv("TERM_PROGRAM", raising=False)
+    r = CliRunner().invoke(app, ["--json", "login"])
+    assert r.exit_code == 2 and "--username" in r.output
+    r = CliRunner().invoke(app, ["--json", "login", "-u", "B23000111"])
+    assert r.exit_code == 2 and "--password-stdin" in r.output and "winpty" not in r.output
+
+
+def test_login_without_password_under_mintty_points_to_winpty(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from njupt_very_smart_class import cli_auth
+    from njupt_very_smart_class.cli import app
+
+    _login_mocks(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli_auth, "_interactive", lambda: False)  # mintty 给 Python 的是管道
+    monkeypatch.delenv("NJUPT_PASSWORD", raising=False)
+    monkeypatch.setenv("TERM_PROGRAM", "mintty")
+    r = CliRunner().invoke(app, ["--json", "login", "-u", "B23000111"])
+    assert r.exit_code == 2 and "winpty uv run vsc login" in r.output

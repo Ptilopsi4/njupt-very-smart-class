@@ -52,7 +52,7 @@ First time:
 
 ```bash
 uv run vsc doctor                                   # check ffmpeg, API key, login, disk and model configuration
-uv run vsc login                                    # log in with the university SSO; enter the password when prompted
+uv run vsc login                                    # log in with the university SSO; enter the account and password when prompted
 uv run vsc list --semester current --limit 20       # recordings of the current semester, newest first
 uv run vsc run 3f9a1c2e                             # process one lecture: download → notes → summary.md
 uv run vsc summary 3f9a1c2e --print > notes.md      # print the notes and save them as a file
@@ -65,7 +65,7 @@ The argument of `run` is the recording id: the `NewID` in the first column of `v
 | Command | Purpose |
 |---|---|
 | `vsc doctor` | Checks ffmpeg, API key, login, disk (5 GB or more free) and model configuration, and prints a fix for anything that fails |
-| `vsc login` | Log in. `--username` with `--password-stdin`, or the environment variables `NJUPT_USERNAME` / `NJUPT_PASSWORD`, avoid typing the password; `--status` only checks the session; `--cookie` imports a browser session |
+| `vsc login` | Log in. To avoid typing the password: `--username` with `--password-stdin`, or the environment variables `NJUPT_USERNAME` / `NJUPT_PASSWORD`; `--status` only checks the session; `--cookie` imports a browser session. In the default Git Bash window (mintty) Python cannot read the keyboard: prefix the command with `winpty` or use PowerShell |
 | `vsc semesters` | Print the academic calendar; shows what `--semester` accepts (`current` or `2026-2027-1`) |
 | `vsc list` | Recordings, newest first. `--semester`, `--title`, `--start`, `--end`, `--limit`, `--order` |
 | `vsc fetch <id>` | Download only. The camera track is skipped when the screen track has sound; `--full-download` gets everything, `--types VGA,Video1` selects |

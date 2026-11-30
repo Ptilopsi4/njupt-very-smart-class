@@ -50,7 +50,7 @@ API Key 在[阿里云百炼控制台](https://bailian.console.aliyun.com/)申请
 
 ```bash
 uv run vsc doctor                                   # 检查环境：ffmpeg、API Key、登录状态、磁盘、模型配置
-uv run vsc login                                    # 用统一身份认证登录，按提示输入密码
+uv run vsc login                                    # 用统一身份认证登录，按提示输入账号和密码
 uv run vsc list --semester current --limit 20       # 列出本学期的录播，新的在前
 uv run vsc run 3f9a1c2e                             # 处理一节课：下载 → 整理 → 写出 summary.md
 uv run vsc summary 3f9a1c2e --print > notes.md      # 把笔记打印出来，存成文件
@@ -63,7 +63,7 @@ uv run vsc summary 3f9a1c2e --print > notes.md      # 把笔记打印出来，�
 | 命令 | 用途 |
 |---|---|
 | `vsc doctor` | 环境自检：ffmpeg、API Key、登录状态、磁盘（要 5 GB 以上）、模型配置，哪项不过会给出修复命令 |
-| `vsc login` | 登录。`--username` 加 `--password-stdin`，或环境变量 `NJUPT_USERNAME` / `NJUPT_PASSWORD`，可以不手动输密码；`--status` 只查会话；`--cookie` 导入浏览器里的登录态 |
+| `vsc login` | 登录。不想在终端里输密码：`--username` 加 `--password-stdin`，或环境变量 `NJUPT_USERNAME` / `NJUPT_PASSWORD`；`--status` 只查会话；`--cookie` 导入浏览器里的登录态。Git Bash 默认的 mintty 窗口里 Python 读不到键盘输入，前面加 `winpty` 或改用 PowerShell |
 | `vsc semesters` | 打印校历，看 `--semester` 能填什么（`current` 或 `2026-2027-1`） |
 | `vsc list` | 录播列表，新的在前。`--semester`、`--title`、`--start`、`--end`、`--limit`、`--order` |
 | `vsc fetch <编号>` | 只下载。默认屏幕流带声音就不下摄像机流；`--full-download` 全下，`--types VGA,Video1` 指定 |

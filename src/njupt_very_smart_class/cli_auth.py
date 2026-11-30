@@ -130,6 +130,26 @@ def auth_dashscope_key_present() -> bool:
         return False
 
 
+def _interactive() -> bool:
+    """stdin 是否是真正的终端。Git Bash 的 mintty 给 Python 的是管道，这里会是 False，哪怕窗口看着是交互的。"""
+    return sys.stdin.isatty()
+
+
+def _no_tty_hint() -> str:
+    """非交互环境拿不到密码时的补救提示。"""
+    if os.environ.get("TERM_PROGRAM") == "mintty":
+        return "；Git Bash（mintty）里 Python 读不到键盘输入，请用 winpty uv run vsc login -u <学号>，或改用 PowerShell"
+    return ""
+
+
+def _prompt_line(prompt: str) -> str:
+    """交互终端读一行明文。提示和回车换行都走 stderr：--json 模式下 stdout 只能有最终的那个 JSON。"""
+    typer.echo(prompt, nl=False, err=True)
+    line = sys.stdin.readline()
+    typer.echo(err=True)
+    return line.strip()
+
+
 def _read_password(stdin_flag: bool) -> str | None:
     if stdin_flag:
         line = sys.stdin.readline().strip()
@@ -137,14 +157,19 @@ def _read_password(stdin_flag: bool) -> str | None:
     env = os.environ.get("NJUPT_PASSWORD")
     if env:
         return env
-    if sys.stdin.isatty():
+    if _interactive():
         return getpass.getpass("统一身份认证密码（输入不回显）: ")
     return None  # 非交互且没给密码：交由调用方报错，绝不挂起等待
 
 
 def login(
     username: Annotated[
-        str | None, typer.Option("--username", "-u", help="统一身份认证账号；也可用环境变量 NJUPT_USERNAME")
+        str | None,
+        typer.Option(
+            "--username",
+            "-u",
+            help="统一身份认证账号；也可用环境变量 NJUPT_USERNAME。省略时在交互终端提示输入",
+        ),
     ] = None,
     password_stdin: Annotated[
         bool, typer.Option("--password-stdin", help="从 stdin 读第一行作为密码（非交互式）")
@@ -164,6 +189,7 @@ def login(
 ) -> None:
     """登录并保存会话到 data/.session.json（约 1 小时过期）。
 
+    交互终端：vsc login，依次提示输入账号和密码（密码不回显）
     非交互式：vsc login --username <学号> --password-stdin < pw.txt   或   NJUPT_PASSWORD=... vsc login -u <学号>
     浏览器 Cookie：vsc login --cookie "PowerCreatorCMSAuthenticationID=...; OnlineUser=..."（从 DevTools 的请求头复制，见 --cookie）
     """
@@ -196,11 +222,13 @@ def login(
                 )
         else:
             if not username:
-                raise typer.BadParameter("非交互模式需要 --username（或环境变量 NJUPT_USERNAME）")
+                if not _interactive():
+                    raise typer.BadParameter("非交互模式需要 --username（或环境变量 NJUPT_USERNAME）")
+                username = _prompt_line("统一身份认证账号: ")
             password = _read_password(password_stdin)
             if password is None:
                 raise typer.BadParameter(
-                    "非交互模式需要 --password-stdin 或环境变量 NJUPT_PASSWORD（不会等待输入）；交互终端可省略"
+                    "非交互模式需要 --password-stdin 或环境变量 NJUPT_PASSWORD（不会等待输入）" + _no_tty_hint()
                 )
             auth.login_with_password(session, username, password)
             log("SSO 登录成功")
