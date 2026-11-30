@@ -9,6 +9,7 @@ from njupt_very_smart_class import auth
 from njupt_very_smart_class.auth import AuthError, import_cookie_header, load_session, save_session
 from njupt_very_smart_class.cli import parse_date as _parse_date
 from njupt_very_smart_class.paths import sanitize_filename
+from tests.util import plain
 
 
 @pytest.mark.parametrize(
@@ -250,9 +251,9 @@ def test_login_without_username_outside_a_terminal(monkeypatch, tmp_path):
     monkeypatch.delenv("NJUPT_PASSWORD", raising=False)
     monkeypatch.delenv("TERM_PROGRAM", raising=False)
     r = CliRunner().invoke(app, ["--json", "login"])
-    assert r.exit_code == 2 and "--username" in r.output
+    assert r.exit_code == 2 and "--username" in plain(r.output)
     r = CliRunner().invoke(app, ["--json", "login", "-u", "B23000111"])
-    assert r.exit_code == 2 and "--password-stdin" in r.output and "winpty" not in r.output
+    assert r.exit_code == 2 and "--password-stdin" in plain(r.output) and "winpty" not in plain(r.output)
 
 
 def test_login_without_password_under_mintty_points_to_winpty(monkeypatch, tmp_path):
@@ -266,4 +267,5 @@ def test_login_without_password_under_mintty_points_to_winpty(monkeypatch, tmp_p
     monkeypatch.delenv("NJUPT_PASSWORD", raising=False)
     monkeypatch.setenv("TERM_PROGRAM", "mintty")
     r = CliRunner().invoke(app, ["--json", "login", "-u", "B23000111"])
-    assert r.exit_code == 2 and "winpty uv run vsc login" in r.output
+    # rich 在窄终端里会把长句截成「…」，只断言短 token
+    assert r.exit_code == 2 and "winpty" in plain(r.output) and "PowerShell" in plain(r.output)
